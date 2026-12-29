@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { Plan } from './api/types'
@@ -167,6 +167,16 @@ it('clears the last trip when a new one fails', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('The weather service is busy.')
   expect(screen.queryByRole('article')).toBeNull()
   expect(screen.queryByRole('slider')).toBeNull()
+})
+
+it('explains a long wait', () => {
+  vi.useFakeTimers()
+  planExampleTrip()
+  expect(screen.queryByText(/Still working/)).toBeNull()
+
+  act(() => void vi.advanceTimersByTime(20_000))
+  expect(screen.getByText(/Still working/)).toBeTruthy()
+  vi.useRealTimers()
 })
 
 it('explains a network failure', async () => {

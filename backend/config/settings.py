@@ -55,6 +55,11 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "UNAUTHENTICATED_USER": None,
+    "EXCEPTION_HANDLER": "planner.views.handle_error",
+    # Per visitor. One plan can use most of a minute's free weather requests, so a
+    # script calling it in a loop would block everyone. Each server keeps its own
+    # count, so this slows abuse down and is not an exact limit.
+    "DEFAULT_THROTTLE_RATES": {"plan": "20/minute", "search": "120/minute"},
 }
 
 # Django's default ("same-origin") hides the referrer from other sites, and

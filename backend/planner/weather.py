@@ -5,6 +5,7 @@ if it is empty.
 """
 
 import math
+import time
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ TIMEOUT_SECONDS = 20
 PLACES_PER_REQUEST = 100
 PARALLEL_REQUESTS = 5
 CACHE_SECONDS = 30 * 60
+MAX_WAIT_SECONDS = 60  # The free limit is counted by the minute.
 FORECAST_DAYS = 16  # Counting today.
 HOUR = timedelta(hours=1)
 
@@ -35,6 +37,10 @@ class WeatherUnavailable(Exception):
 
 class WeatherBusy(WeatherUnavailable):
     """The free request limit has been reached."""
+
+    def __init__(self, wait_seconds: int) -> None:
+        super().__init__(f"The request limit was reached. Ready again in {wait_seconds} s")
+        self.wait_seconds = wait_seconds
 
 
 class Cache(Protocol):
@@ -114,28 +120,46 @@ def fetch_forecasts(
 ) -> dict[Point, Forecast]:
     """Hourly forecasts for each place, from one whole hour to another.
 
-    Places are requested in batches, in parallel. If only some batches fail,
-    their places are left out and show as "No forecast". If nothing at all
-    could be fetched, this raises.
+    Places are requested in batches, in parallel. Batches refused by the free
+    limit are asked for once more, after the wait the service gives. Two long
+    trips within a minute are enough to reach it.
+
+    If only some batches fail, their places are left out and show as "No
+    forecast". If nothing at all could be fetched, this raises.
     """
     keys = {place: _cache_key(place, start, end) for place in dict.fromkeys(places)}
     cached = cache.get_many(keys.values())
     found = {place: cached[key] for place, key in keys.items() if key in cached}
     batches = list(batched((p for p in keys if p not in found), PLACES_PER_REQUEST))
 
-    problem: WeatherUnavailable | None = None
-    fetched: dict[Point, Forecast] = {}
-    with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
-        for result in pool.map(lambda batch: _fetch_batch(batch, start, end), batches):
-            if isinstance(result, WeatherUnavailable):
-                problem = result
-            else:
-                fetched |= result
+    fetched, failures = _fetch_batches(batches, start, end)
+    refused = [batch for batch, problem in failures if isinstance(problem, WeatherBusy)]
+    if refused:
+        waits = [p.wait_seconds for _, p in failures if isinstance(p, WeatherBusy)]
+        time.sleep(max(waits))
+        retried, failures = _fetch_batches(refused, start, end)
+        fetched |= retried
 
-    if problem and not found and not fetched:
-        raise problem
+    if failures and not found and not fetched:
+        raise failures[0][1]
     cache.set_many({keys[place]: value for place, value in fetched.items()}, CACHE_SECONDS)
     return found | fetched
+
+
+def _fetch_batches(
+    batches: Sequence[Sequence[Point]], start: datetime, end: datetime
+) -> tuple[dict[Point, Forecast], list[tuple[Sequence[Point], WeatherUnavailable]]]:
+    """Fetch batches in parallel. Returns the forecasts, and the batches that failed."""
+    fetched: dict[Point, Forecast] = {}
+    failures = []
+    with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:
+        results = pool.map(lambda batch: _fetch_batch(batch, start, end), batches)
+        for batch, result in zip(batches, results, strict=True):
+            if isinstance(result, WeatherUnavailable):
+                failures.append((batch, result))
+            else:
+                fetched |= result
+    return fetched, failures
 
 
 def _cache_key(place: Point, start: datetime, end: datetime) -> str:
@@ -160,12 +184,13 @@ def _fetch_batch(
     try:
         response = requests.request("GET", FORECAST_URL, params=query, timeout=TIMEOUT_SECONDS)
         if response.status_code == 429:
-            return WeatherBusy("Open-Meteo's request limit was reached")
+            return WeatherBusy(_wait_seconds(response.headers.get("Retry-After")))
         if response.status_code != 200:
             return WeatherUnavailable(f"Open-Meteo returned {response.status_code}")
         body = response.json()
     except requests.RequestException as error:
-        return WeatherUnavailable(str(error))
+        # The full error holds the address, and with it the places in the trip.
+        return WeatherUnavailable(type(error).__name__)
 
     # One place comes back as an object, several as a list in the order asked for.
     answers = body if isinstance(body, list) else [body]
@@ -173,6 +198,13 @@ def _fetch_batch(
         place: _parse_forecast(answer["hourly"])
         for place, answer in zip(places, answers, strict=True)
     }
+
+
+def _wait_seconds(retry_after: str | None) -> int:
+    """How long the service asks us to wait, within reason. One second is added to be safe."""
+    if retry_after is None or not retry_after.isdecimal():
+        return MAX_WAIT_SECONDS
+    return min(int(retry_after) + 1, MAX_WAIT_SECONDS)
 
 
 def _parse_forecast(hourly: dict) -> Forecast:

@@ -31,3 +31,6 @@
 - No secrets in the code. Settings come from environment variables.
 - `DEBUG` is off unless it is turned on.
 - All API input is validated.
+- Plans and searches are limited per visitor.
+- Logs say what kind of failure happened, never where someone is going.
+- The site's security headers are in `frontend/vercel.json`. A new outside service must be added to its content security policy.

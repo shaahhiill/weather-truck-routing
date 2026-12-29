@@ -1,7 +1,5 @@
 # Architecture
 
-This describes the intended design. [Tasks.md](Tasks.md) shows which parts are built.
-
 ## Overview
 
 ```

@@ -37,6 +37,6 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 - TypeScript stays on 6.0, because `typescript-eslint` 8 does not support 6.1 or later.
 - The JSX accessibility lint plugin does not support ESLint 10, so accessibility is checked in the browser.
 
-## Still to check
+## Weather limit on the live site
 
-- Whether Vercel's shared network addresses run into Open-Meteo's free limits.
+- Two long trips within a minute reached Open-Meteo's limit of 600 places. It answers 429 with a `Retry-After` header, and works again after that time. The app now waits and asks once more, only for the batches that were refused.

@@ -8,9 +8,12 @@ import logging
 
 from django.core.cache import cache
 from django.utils import timezone
-from rest_framework.decorators import api_view
+from rest_framework import status
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework.views import exception_handler
 
 from planner.geocode import SearchUnavailable, search_places
 from planner.routing import NoRouteFound, RoutingUnavailable
@@ -23,6 +26,14 @@ logger = logging.getLogger(__name__)
 SEARCH_CACHE_SECONDS = 24 * 60 * 60
 
 
+class PlanThrottle(AnonRateThrottle):
+    scope = "plan"  # The rates are in settings.py.
+
+
+class SearchThrottle(AnonRateThrottle):
+    scope = "search"
+
+
 @api_view(["GET"])
 def health(request: Request) -> Response:
     """Report that the API is running. Deliberately calls no third-party service."""
@@ -30,6 +41,7 @@ def health(request: Request) -> Response:
 
 
 @api_view(["GET"])
+@throttle_classes([SearchThrottle])
 def geocode(request: Request) -> Response:
     """Suggest places for the text in `q`."""
     query = request.query_params.get("q", "").strip().lower()[:200]
@@ -44,6 +56,7 @@ def geocode(request: Request) -> Response:
 
 
 @api_view(["POST"])
+@throttle_classes([PlanThrottle])
 def plan(request: Request) -> Response:
     """Plan a trip: routes, checkpoints, the recommendation and heatmap data."""
     form = PlanSerializer(data=request.data)
@@ -69,6 +82,19 @@ def plan(request: Request) -> Response:
     except WeatherUnavailable as problem:
         logger.warning("Weather failed: %s", problem)
         return _error("The weather service is not responding. Try again in a few minutes.", 503)
+
+
+def handle_error(problem: Exception, context: dict) -> Response | None:
+    """Give errors raised before a view runs, such as broken JSON, the usual shape."""
+    response = exception_handler(problem, context)
+    if response is None:
+        return None  # Not a client error. Django logs it and answers with a plain 500.
+    if response.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+        message = "Too many requests. Wait a minute and try again."
+    else:
+        message = "The request could not be read."
+    response.data = {"message": message, "fields": {}}
+    return response
 
 
 def _error(message: str, code: int, fields: dict[str, str] | None = None) -> Response:

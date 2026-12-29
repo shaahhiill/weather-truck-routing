@@ -22,6 +22,9 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 - MapLibre 6 needs `setWorkerUrl` with Vite's `?worker&url` import, or the map stays blank in the production build.
 - Rain and snow are shown exactly. Rounding 0.098 to 0.10 made a correct Low look wrong.
 
+- The map loads separately, so the first download is 76 KB of JavaScript instead of 343 KB (compressed). MapLibre's stylesheet must still load before ours in `main.tsx`. When it loaded last, the map had no height and was blank.
+- An automated accessibility check (axe, WCAG 2.2 AA) found no problems on the form, phone and desktop views.
+
 ## Heatmap speed (measured on Intel UHD 630 graphics, 1440 by 900)
 
 - Playing: 58.9 frames a second on Los Angeles to San Francisco, 59.6 on Chicago to Denver, 60 on New York to Los Angeles.

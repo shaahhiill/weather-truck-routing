@@ -5,7 +5,7 @@ import type { Plan } from './api/types'
 import { PLAN } from './test/plan'
 
 // The map needs WebGL, which the test browser does not have.
-vi.mock('./map/RouteMap', () => ({ RouteMap: () => null }))
+vi.mock('./map/RouteMap', () => ({ default: () => null }))
 
 type Answer = { status?: number; body: unknown }
 let planAnswer: Answer
@@ -25,6 +25,7 @@ beforeEach(() => {
   planAnswer = { body: PLAN }
   Element.prototype.scrollIntoView = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
 })
 
 afterEach(() => {
@@ -108,7 +109,8 @@ it('moves through the forecast without calling the API', async () => {
   fetchMock.mockClear()
 
   fireEvent.change(slider, { target: { value: '0.5' } })
-  expect(bar.getByText('Route 1: truck at mile 30')).toBeTruthy()
+  // Waits, because the bar can appear just before it starts listening to the slider.
+  expect(await bar.findByText('Route 1: truck at mile 30')).toBeTruthy()
   fireEvent.change(slider, { target: { value: '12' } })
   expect(bar.getByText('Route 1: arrived')).toBeTruthy()
   expect(slider.getAttribute('aria-valuetext')).toContain('Route 1: arrived')
@@ -154,6 +156,17 @@ it('shows an API message and marks the field it is about', async () => {
 
   expect((await screen.findByRole('alert')).textContent).toContain(message)
   expect(screen.getByLabelText('Departure').getAttribute('aria-invalid')).toBe('true')
+})
+
+it('clears the last trip when a new one fails', async () => {
+  planExampleTrip()
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit trip' }))
+  planAnswer = { status: 503, body: { message: 'The weather service is busy.', fields: {} } }
+  fireEvent.click(screen.getByRole('button', { name: 'Find routes' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain('The weather service is busy.')
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.queryByRole('slider')).toBeNull()
 })
 
 it('explains a network failure', async () => {

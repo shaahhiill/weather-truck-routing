@@ -13,20 +13,50 @@ function sample(route: Route): Position[] {
   })
 }
 
+/** Names need more room than lines, so distance to another name counts for less. */
+const NAME_SPACING = 3
+
+export interface LabelPlacement {
+  position: Position
+  /** Below the road when the nearest other route is above it, and the other way round. */
+  isBelow: boolean
+}
+
 /**
- * Where to put a route's name: the point furthest from every other route, so the
- * name is not on a stretch of road that several routes share.
+ * Where to put each route's name: far from every other route, so it is not on a
+ * stretch of road they share, and far from the names already placed.
  */
-export function labelPosition(route: Route, routes: Route[]): Position {
-  const others = routes.filter((other) => other !== route).flatMap(sample)
-  let best: Position = [0, 0]
-  let bestDistance = -1
-  for (const [lon, lat] of sample(route)) {
-    const distance = Math.min(...others.map(([x, y]) => Math.hypot(x - lon, y - lat)))
-    if (distance > bestDistance) {
-      best = [lon, lat]
-      bestDistance = distance
+export function placeLabels(routes: Route[]): LabelPlacement[] {
+  const samples = routes.map(sample)
+  const placed: Position[] = []
+  return samples.map((candidates, index) => {
+    const others = samples.filter((_, other) => other !== index).flat()
+    let best: Position = candidates[0] ?? [0, 0]
+    let bestScore = -1
+    for (const candidate of candidates) {
+      const toRoad = distance(candidate, nearest(candidate, others))
+      const toName = distance(candidate, nearest(candidate, placed)) / NAME_SPACING
+      const score = Math.min(toRoad, toName)
+      if (score > bestScore) {
+        best = candidate
+        bestScore = score
+      }
     }
+    placed.push(best)
+    const neighbour = nearest(best, others)
+    return { position: best, isBelow: neighbour !== null && neighbour[1] > best[1] }
+  })
+}
+
+function nearest(from: Position, points: Position[]): Position | null {
+  let closest: Position | null = null
+  for (const point of points) {
+    if (distance(from, point) < distance(from, closest)) closest = point
   }
-  return best
+  return closest
+}
+
+/** In degrees, which is enough to compare. Nothing to measure to counts as very far. */
+function distance([lon, lat]: Position, to: Position | null): number {
+  return to ? Math.hypot(to[0] - lon, to[1] - lat) : Infinity
 }

@@ -1,9 +1,15 @@
-# Weather-aware truck routing
+# Truck route weather
 
 Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
-The backend is Django and the frontend is React.
 
-> In progress. You can plan a trip, compare routes and play the weather forward on the map. Final polish and the backup hosting are still to come.
+**Live app:** https://truck-route-weather-app.vercel.app
+
+- Finds up to three clearly different truck routes.
+- Checks the forecast every 10, 25 or 50 miles, for the time the truck will arrive there.
+- Scores the risk from wind, rain, snow and load weight, then recommends a route and says why.
+- Shows every route and checkpoint on a map, with a weather heatmap and a 48-hour forecast slider.
+
+The backend is Django and Django REST Framework. The frontend is React, TypeScript and MapLibre GL JS.
 
 ## Run it
 
@@ -28,6 +34,8 @@ npm run dev
 On macOS or Linux, use `.venv/bin/python` and `export DEBUG=1`.
 
 ## Test it
+
+The tests use saved API responses, so they never go online.
 
 ```powershell
 # In backend
@@ -67,6 +75,18 @@ The live site comes from the `develop` branch. Vercel uses `main` unless told ot
 3. Deploy, open the site and plan a trip.
 
 The browser only talks to the frontend address. Vercel passes `/api` requests on to the backend, so there is no CORS setup.
+
+## How it works
+
+1. The form sends the trip to `POST /api/plan`, which checks the input.
+2. Valhalla gives truck routes for the loaded weight. If there are fewer than three, the app makes more through a main road to one side.
+3. Each route gets checkpoints. Their arrival times come from the router's time for each stretch of road.
+4. Open-Meteo gives an hourly forecast for the checkpoints and the area around the routes.
+5. Each checkpoint gets a risk level from the weather at its arrival time and the load.
+6. The routes are ranked by Severe miles, then High miles, then average risk, then travel time.
+7. One response carries everything, including all 48 hours of weather. The slider makes no network requests.
+
+The [architecture notes](Docs/architecture.md) cover the modules and the reasons behind the design.
 
 ## Documents
 
@@ -134,3 +154,25 @@ These are the rules the app follows where the brief leaves room.
 **Units and time**
 
 - The app uses mph, inches per hour, miles and pounds. Times are calculated in UTC and shown in the user's local time with the zone named.
+
+## Known limits
+
+- There are no driver breaks or hours-of-service rules. Travel time is driving time only.
+- The form asks only for weight, so routes assume the router's default truck height and length.
+- Trips over 1,500 km in a straight line use car routes and times.
+- The routing, weather and search services are free public servers. They can be slow or busy, and the app says so when they are.
+- Forecasts reach 16 days ahead, and later days are less certain.
+- This is a planning aid. Check official road and weather warnings before driving.
+
+## Credits
+
+- Truck routes: [Valhalla](https://github.com/valhalla/valhalla), hosted by [FOSSGIS](https://www.fossgis.de/)
+- Backup car routes: [OSRM](https://project-osrm.org/)
+- Weather: [Open-Meteo](https://open-meteo.com/), licensed under CC BY 4.0
+- Place search: [Photon](https://photon.komoot.io/) by komoot
+- Map data and tiles: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- Font: [Overpass](https://overpassfont.org/)
+
+## Use of AI tools
+
+I built this with AI coding tools. They wrote much of the code, tests and documentation from my requirements. I set the rules and priorities, made the decisions listed above, and reviewed and merged the work one phase at a time.

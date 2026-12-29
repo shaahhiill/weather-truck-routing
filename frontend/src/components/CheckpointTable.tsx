@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Route } from '../api/types'
 import { formatDepth, formatMiles, formatShortTime, formatWind, timeZoneName } from '../lib/format'
+import { SIDE_BY_SIDE } from '../lib/layout'
 import { LevelTag } from './LevelTag'
 
 interface Props {
@@ -13,9 +14,13 @@ interface Props {
 export function CheckpointTable({ route, routeName, selectedIndex, onSelect }: Props) {
   const selectedRow = useRef<HTMLTableRowElement>(null)
 
-  // Keep the row in view when a checkpoint is picked on the map.
+  // Keep the row in view when a checkpoint is picked on the map beside it. When the
+  // map is above the list instead, scrolling would hide the map being used.
   useEffect(() => {
-    if (selectedIndex !== null) selectedRow.current?.scrollIntoView({ block: 'nearest' })
+    const isStacked = !window.matchMedia(SIDE_BY_SIDE).matches
+    if (selectedIndex !== null && !isStacked) {
+      selectedRow.current?.scrollIntoView({ block: 'nearest' })
+    }
   }, [selectedIndex, route.id])
 
   return (

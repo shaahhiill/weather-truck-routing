@@ -3,7 +3,7 @@
 Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
 The backend is Django and the frontend is React.
 
-> In progress. This version has the project setup, the risk rules and the route ranking.
+> In progress. This version has the risk rules, the route ranking and the routing. They are not connected to the app yet.
 
 ## Run it
 
@@ -83,6 +83,10 @@ These are the rules the app follows where the brief leaves room.
 **Routing**
 
 - Valhalla provides truck routes. If it is down, or the trip is over 1,500 km in a straight line, the app uses OSRM. OSRM gives car routes and times, and a notice beside the results says so.
+- When the service offers fewer than three routes, the app makes more by routing through a main road to one side of the fastest route. It prefers the most different one, because that is more use in a storm.
+- A route is left out if it shares over 85% of its road with another, takes over 1.6 times as long as the fastest, or doubles back over 2 miles more than the fastest does.
+- If no truck route exists, the app says so and does not offer a car route.
+- Truck weight is the load plus 33,000 lb for an empty tractor and trailer. The router assumes its default truck height and length.
 
 **Units and time**
 

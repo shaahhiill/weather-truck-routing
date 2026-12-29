@@ -6,6 +6,7 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 
 - Valhalla returned 2 routes, not 3, for both Chicago to Denver and Chicago to Milwaukee.
 - Adding a via point to Chicago to Denver fails with error 154, because the total goes over 1,500 km. Joining two half-routes works. The best one tested took 1.08 times the fastest time and shared about 1% of its road with the others.
+- Both of Valhalla's own Chicago to Denver routes leave I-80 at Kearney, Nebraska, and come back about 6 miles later. Doubling back is therefore compared with the fastest route, not with zero.
 - Some joined routes go back over the same road near the via point, so this must be checked.
 - Send Valhalla requests as POST. In a GET made by Python, spaces in the JSON become `+` and it returns error 100.
 - OSRM returned 1 route for Chicago to Denver, and it can route New York to Los Angeles.

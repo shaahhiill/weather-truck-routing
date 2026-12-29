@@ -64,19 +64,19 @@ def test_summary_rejects_unusable_checkpoints(miles, levels):
         pytest.param(
             route("a", (90, HIGH), (10, SEVERE), hours=12),
             route("b", (80, LOW), (20, SEVERE), hours=10),
-            "This route has the fewest Severe miles: 10.0 mi, against 20.0 mi on the next best.",
+            "This route has fewer Severe miles than the fastest route: 10.0 mi against 20.0 mi.",
             id="fewest Severe miles",
         ),
         pytest.param(
             route("a", (90, MODERATE), (10, HIGH), hours=12),
             route("b", (80, LOW), (20, HIGH), hours=10),
-            "This route has the fewest High miles: 10.0 mi, against 20.0 mi on the next best.",
+            "This route has fewer High miles than the fastest route: 10.0 mi against 20.0 mi.",
             id="fewest High miles",
         ),
         pytest.param(
             route("a", (90, LOW), (10, MODERATE), hours=12),
             route("b", (80, LOW), (20, MODERATE), hours=10),
-            "This route has the lowest average risk: 0.10, against 0.20 on the next best.",
+            "This route has a lower average risk than the fastest route: 0.10 against 0.20.",
             id="lowest average risk",
         ),
         pytest.param(
@@ -88,26 +88,26 @@ def test_summary_rejects_unusable_checkpoints(miles, levels):
         pytest.param(
             route("a", (100, SEVERE), hours=12),
             route("b", (99, LOW), (1, NO_TRAVEL), hours=10),
-            "This route has no No Travel miles, while the next best has 1.0 mi.",
+            "This route has no No Travel miles, while the fastest route has 1.0 mi.",
             id="No Travel ranks last",
         ),
         pytest.param(
             route("a", (100, SEVERE), hours=12),
             route("b", (95, LOW), (5, None), hours=10),
-            "This route has a full forecast, while the next best has 5.0 mi without one.",
+            "This route has a full forecast, while the fastest route has 5.0 mi without one.",
             id="missing forecast ranks lower",
         ),
         pytest.param(
             route("a", (95, SEVERE), (5, None), hours=12),
             route("b", (99, LOW), (1, NO_TRAVEL), hours=10),
-            "This route has no No Travel miles, while the next best has 1.0 mi.",
+            "This route has no No Travel miles, while the fastest route has 1.0 mi.",
             id="missing forecast ranks above No Travel",
         ),
         pytest.param(
             route("a", (90, HIGH), (5, SEVERE), (5, None), hours=12),
             route("b", (80, LOW), (20, None), hours=10),
-            "This route has the fewest Severe or unknown miles: 10.0 mi, "
-            "against 20.0 mi on the next best.",
+            "This route has fewer Severe or unknown miles than the fastest route: "
+            "10.0 mi against 20.0 mi.",
             id="unknown miles count as Severe",
         ),
     ],
@@ -119,6 +119,26 @@ def test_each_rule_decides_alone(a, b, reason):
         assert result.ranked_ids == ("a", "b")
         assert result.reason == reason
         assert not result.do_not_depart
+
+
+def test_the_fastest_route_is_compared_with_the_next_best():
+    result = recommend(
+        [route("a", (90, LOW), (10, HIGH), hours=9), route("b", (80, LOW), (20, HIGH), hours=10)]
+    )
+
+    assert result.reason == (
+        "This route has fewer High miles than the next best: 10.0 mi against 20.0 mi."
+    )
+
+
+def test_a_slower_choice_is_explained_against_the_fastest_route():
+    stormy = route("stormy", (70, LOW), (30, SEVERE), hours=8)
+    result = recommend([stormy, route("b", (100, LOW), hours=9), route("c", (100, LOW), hours=10)])
+
+    assert result.ranked_ids == ("b", "c", "stormy")
+    assert result.reason == (
+        "This route has fewer Severe miles than the fastest route: 0.0 mi against 30.0 mi."
+    )
 
 
 def test_differences_too_small_to_show_do_not_decide():

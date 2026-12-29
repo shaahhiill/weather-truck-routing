@@ -5,7 +5,7 @@ Valhalla is down or the trip is too long for it. No Django code here.
 """
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -108,6 +108,16 @@ class Route:
             point=(blend(lat_a, lat_b), blend(lon_a, lon_b)),
             seconds=blend(self.seconds[before], self.seconds[after]),
         )
+
+    def between(self, start: float, end: float) -> list[tuple[Point, float]]:
+        """Every point from one mile to another, with its seconds from the start."""
+        inside = range(bisect_right(self.miles, start), bisect_left(self.miles, end))
+        first, last = self.at_mile(start), self.at_mile(end)
+        return [
+            (first.point, first.seconds),
+            *((self.points[index], self.seconds[index]) for index in inside),
+            (last.point, last.seconds),
+        ]
 
 
 @dataclass(frozen=True)

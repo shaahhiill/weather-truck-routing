@@ -1,11 +1,12 @@
 """Geometry on the Earth's surface. Points are (latitude, longitude) in degrees."""
 
 import math
+from collections.abc import Sequence
 
 Point = tuple[float, float]
 
 _EARTH_RADIUS_MILES = 3958.8
-_MILES_PER_DEGREE = math.radians(1) * _EARTH_RADIUS_MILES
+MILES_PER_DEGREE = math.radians(1) * _EARTH_RADIUS_MILES
 
 
 def distance_miles(a: Point, b: Point) -> float:
@@ -50,8 +51,41 @@ def offset_sideways(origin: Point, start: Point, end: Point, miles: float) -> Po
     north = end[0] - start[0]
     east = (end[1] - start[1]) * east_scale
     length = math.hypot(north, east)
-    degrees = miles / _MILES_PER_DEGREE
+    degrees = miles / MILES_PER_DEGREE
     return (
         origin[0] + degrees * east / length,
         origin[1] - degrees * north / length / east_scale,
     )
+
+
+def simplify(points: Sequence[Point], tolerance_miles: float) -> list[int]:
+    """Indexes of the points to keep so the drawn line stays within the tolerance.
+
+    This is the Douglas-Peucker method: keep the point furthest from the straight
+    line between the ends, then repeat on each side. For drawing only. Distances
+    always use the full shape.
+    """
+    kept = {0, len(points) - 1}
+    to_check = [(0, len(points) - 1)]
+    while to_check:
+        first, last = to_check.pop()
+        furthest, furthest_miles = 0, tolerance_miles
+        for index in range(first + 1, last):
+            miles = _miles_from_line(points[index], points[first], points[last])
+            if miles > furthest_miles:
+                furthest, furthest_miles = index, miles
+        if furthest:
+            kept.add(furthest)
+            to_check += [(first, furthest), (furthest, last)]
+    return sorted(kept)
+
+
+def _miles_from_line(point: Point, start: Point, end: Point) -> float:
+    """Distance from a point to a short straight line, using flat-map maths."""
+    east_scale = math.cos(math.radians(start[0]))
+    end_x, end_y = (end[1] - start[1]) * east_scale, end[0] - start[0]
+    x, y = (point[1] - start[1]) * east_scale, point[0] - start[0]
+    length_squared = end_x**2 + end_y**2
+    along = (x * end_x + y * end_y) / length_squared if length_squared else 0.0
+    along = max(0.0, min(1.0, along))
+    return math.hypot(x - along * end_x, y - along * end_y) * MILES_PER_DEGREE

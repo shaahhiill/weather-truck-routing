@@ -13,6 +13,10 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 - Open-Meteo returned 100 places for 61 hours in under a second. It returns an error when asked for hours past its 16-day range.
 - Windows `curl` fails the secure connection to both routing servers. Node connects normally.
 
+- The Chicago to Denver plan at 10 miles is about 420 KB, or 70 KB compressed. Vercel's limit is 4.5 MB. It takes about 10 seconds the first time.
+- Photon returns 403 to clients that do not name themselves, so the app sends its own `User-Agent`.
+- Photon's location bias gave poor results ("springfield" found creeks). Limiting the search to the United States worked better.
+
 ## Tool versions
 
 - TypeScript stays on 6.0, because `typescript-eslint` 8 does not support 6.1 or later.
@@ -21,4 +25,3 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 ## Still to check
 
 - Whether Vercel's shared network addresses run into Open-Meteo's free limits.
-- The real response size for Chicago to Denver at 10 miles.

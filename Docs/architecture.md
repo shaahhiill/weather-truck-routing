@@ -25,6 +25,8 @@ All in `backend/planner/`. The logic modules do not import Django, so they can b
 | `recommend` | Ranks routes and writes the reason |
 | `routing` | Gets routes, makes up the third one, works out ETAs |
 | `weather` | Fetches forecasts in batches, reads the value at an ETA |
+| `corridor` | Chooses the interval and the places that need a forecast |
+| `geocode` | Searches for places |
 | `service` | Joins the modules into one plan |
 | `views`, `serializers` | HTTP and input validation |
 

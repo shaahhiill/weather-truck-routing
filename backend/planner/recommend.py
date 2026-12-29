@@ -5,6 +5,7 @@ Pure functions with no Django code.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from planner.risk import Level
 
@@ -40,6 +41,11 @@ class Recommendation:
     forecast_note: str | None  # Set when missing forecasts changed the order.
 
 
+def midpoints(miles: Sequence[float]) -> list[float]:
+    """Where each checkpoint's stretch of road ends and the next one's starts."""
+    return [(a + b) / 2 for a, b in pairwise(miles)]
+
+
 def summarise_risk(miles: Sequence[float], levels: Sequence[Level | None]) -> RiskSummary:
     """Share a route's miles between risk levels.
 
@@ -50,8 +56,7 @@ def summarise_risk(miles: Sequence[float], levels: Sequence[Level | None]) -> Ri
     if len(miles) != len(levels) or len(miles) < 2:
         raise ValueError("Give one level per checkpoint, and at least two checkpoints.")
 
-    midpoints = [(a + b) / 2 for a, b in zip(miles, miles[1:], strict=False)]
-    edges = [miles[0], *midpoints, miles[-1]]
+    edges = [miles[0], *midpoints(miles), miles[-1]]
 
     miles_by_level = dict.fromkeys(Level, 0.0)
     unknown_miles = 0.0
@@ -133,37 +138,43 @@ def _do_not_depart_reason(ranked: Sequence[RouteOption]) -> str:
 
 
 def _reason(ranked: Sequence[RouteOption]) -> str:
-    """Name the first rule that separates the best route from the runner-up."""
+    """Name the first rule that puts the best route ahead.
+
+    The comparison is with the fastest route, because that is the one a driver
+    would otherwise take. If the best route is the fastest, it is with the runner-up.
+    """
     best = ranked[0]
     if all(route.risk.worst_level is None for route in ranked):
         return "There is no forecast for any route, so this is only the fastest one."
     if len(ranked) == 1:
         return "This is the only route found."
 
-    other = ranked[1]
+    fastest = min(ranked, key=lambda route: route.travel_seconds)
+    is_fastest = best.travel_seconds == fastest.travel_seconds
+    other, name = (ranked[1], "the next best") if is_fastest else (fastest, "the fastest route")
     best_key, other_key = _ranking_key(best), _ranking_key(other)
     decider = next((i for i in range(len(best_key)) if best_key[i] != other_key[i]), None)
 
     if decider == _TIER:
         if other.no_travel_miles > 0:
             return (
-                "This route has no No Travel miles, while the next best has "
+                f"This route has no No Travel miles, while {name} has "
                 f"{_miles(other.no_travel_miles)}."
             )
         return (
-            "This route has a full forecast, while the next best has "
+            f"This route has a full forecast, while {name} has "
             f"{_miles(other.risk.unknown_miles)} without one."
         )
     if decider == _SEVERE:
         has_gaps = best.risk.unknown_miles > 0 or other.risk.unknown_miles > 0
         kind = "Severe or unknown" if has_gaps else "Severe"
-        return _fewest(kind, best_key[_SEVERE], other_key[_SEVERE])
+        return _fewer(kind, best_key[_SEVERE], other_key[_SEVERE], name)
     if decider == _HIGH:
-        return _fewest("High", best_key[_HIGH], other_key[_HIGH])
+        return _fewer("High", best_key[_HIGH], other_key[_HIGH], name)
     if decider == _AVERAGE:
         return (
-            f"This route has the lowest average risk: {best_key[_AVERAGE]:.2f}, "
-            f"against {other_key[_AVERAGE]:.2f} on the next best."
+            f"This route has a lower average risk than {name}: "
+            f"{best_key[_AVERAGE]:.2f} against {other_key[_AVERAGE]:.2f}."
         )
     if decider == _TIME:
         minutes = round((other.travel_seconds - best.travel_seconds) / 60)
@@ -172,11 +183,8 @@ def _reason(ranked: Sequence[RouteOption]) -> str:
     return "This route ties with the next best on risk and travel time."
 
 
-def _fewest(kind: str, best: float, other: float) -> str:
-    return (
-        f"This route has the fewest {kind} miles: {_miles(best)}, "
-        f"against {_miles(other)} on the next best."
-    )
+def _fewer(kind: str, best: float, other: float, name: str) -> str:
+    return f"This route has fewer {kind} miles than {name}: {_miles(best)} against {_miles(other)}."
 
 
 def _miles(miles: float) -> str:

@@ -42,7 +42,9 @@ npm run build
 
 ## Deploy it to Vercel
 
-The app is two Vercel projects from this one repository. Vercel deploys the `main` branch. Create the backend first, because the frontend needs its address.
+The app is two Vercel projects from this one repository. Create the backend first, because the frontend needs its address.
+
+The live site comes from the `develop` branch. Vercel uses `main` unless told otherwise, so in each project go to **Settings > Environments > Production** and set the branch to `develop`. Then deploy `develop` again.
 
 **1. Backend**
 

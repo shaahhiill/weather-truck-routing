@@ -1,0 +1,37 @@
+# Design
+
+The visual direction is chosen in phase 5. This page records what the design must do.
+
+## Principles
+
+- A clean working tool for a driver, not a marketing page.
+- The recommendation comes first, in plain words, with its reason.
+- Never rely on colour alone. The level's name is always shown.
+
+## Layout
+
+- **Desktop:** a panel on the left with the form, recommendation, route cards and checkpoints. The map fills the rest, with the forecast slider over the bottom.
+- **Phone:** the same parts, stacked.
+
+## Map
+
+- All routes show at once, coloured by risk along the road. The selected route stands out.
+- Routes can be selected from the map or the cards.
+- Clicking a checkpoint shows its ETA, weather, level and cause.
+- The heatmap has views for overall risk, wind, rain and snow, plus a play button.
+- The truck's position follows the slider.
+
+## Motion
+
+- Motion explains a change and stays short.
+- Reduced-motion settings are respected.
+- The target for the slider and heatmap is 60 frames a second.
+
+## Accessibility
+
+- Everything works with a keyboard and has a visible focus style.
+- Every control has a label.
+
+## States
+
+Loading, API error, no results, no forecast, and do not travel.

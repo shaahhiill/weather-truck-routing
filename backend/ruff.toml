@@ -1,0 +1,6 @@
+line-length = 100
+target-version = "py312"
+
+[lint]
+# Errors, unused code, import order, likely bugs, modern syntax, Django mistakes.
+select = ["E", "F", "I", "B", "UP", "DJ"]

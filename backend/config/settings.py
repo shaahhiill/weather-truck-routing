@@ -39,6 +39,15 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Nothing is stored: every plan is worked out from live routing and weather data.
 DATABASES = {}
 
+# Saves repeat calls to the routing, weather and search services. It lives in
+# memory and can vanish at any time, so nothing may depend on it.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 5000},
+    }
+}
+
 # The API has no user accounts, so DRF's login support is switched off.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],

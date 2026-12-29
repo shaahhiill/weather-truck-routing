@@ -1,8 +1,5 @@
 """Routing, replayed from saved Valhalla and OSRM responses. No live calls."""
 
-import json
-from pathlib import Path
-
 import pytest
 import requests
 
@@ -21,61 +18,12 @@ from planner.routing import (
     retraced_miles,
     shared_share,
 )
+from tests.conftest import FakeResponse, always, fixture, raises, replay
 
 CHICAGO = (41.8781, -87.6298)
 MILWAUKEE = (43.0389, -87.9065)
 DENVER = (39.7392, -104.9903)
 LOAD_LB = 45_000
-
-
-def fixture(name):
-    return json.loads((Path(__file__).parent / "fixtures" / name).read_text(encoding="utf-8"))
-
-
-class FakeResponse:
-    def __init__(self, status_code, body):
-        self.status_code = status_code
-        self._body = body
-
-    def json(self):
-        return self._body
-
-
-@pytest.fixture
-def services(monkeypatch):
-    """Replace both routing services. Each is a function from the request to a response."""
-    handlers = {}
-
-    def request(method, url, **options):
-        assert options["timeout"] == routing.TIMEOUT_SECONDS
-        name = "valhalla" if url.startswith(routing.VALHALLA_URL) else "osrm"
-        assert name in handlers, f"Unexpected call to {name}"
-        return handlers[name](options)
-
-    monkeypatch.setattr(routing.requests, "request", request)
-    return handlers
-
-
-def replay(recording):
-    """Answer each Valhalla request with the response saved for the same locations."""
-    saved = {json.dumps(call["sent"]["locations"]): call for call in recording}
-
-    def handler(options):
-        call = saved[json.dumps(options["json"]["locations"])]
-        return FakeResponse(call["status"], call["body"])
-
-    return handler
-
-
-def always(status, body):
-    return lambda options: FakeResponse(status, body)
-
-
-def raises(error):
-    def handler(options):
-        raise error
-
-    return handler
 
 
 def line(*points, mph=60.0, road="I 1"):

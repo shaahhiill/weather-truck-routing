@@ -3,7 +3,7 @@
 Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
 The backend is Django and the frontend is React.
 
-> In progress. This version has the risk rules, the route ranking and the routing. They are not connected to the app yet.
+> In progress. The API can plan a full trip. The page does not use it yet.
 
 ## Run it
 
@@ -75,6 +75,14 @@ These are the rules the app follows where the brief leaves room.
 - Values are compared as the driver sees them: miles to 0.1 and average risk to 0.01.
 - A missing forecast is shown as "No forecast", never as Low. A route with unknown miles ranks below fully forecast routes, but above No Travel routes. Its card shows the unknown miles, and the recommendation says when they changed the ranking.
 
+**Weather**
+
+- Each checkpoint uses the forecast for the time the truck gets there. Wind is blended between hours. Rain and snow use the total for the hour being driven.
+- A checkpoint uses the forecast for a point within about 2 miles, so that nearby checkpoints can share one.
+- The free weather service allows about 600 places a minute. A trip uses at most 500. If a trip needs more, the next larger interval is used and the app says so.
+- If part of the forecast cannot be fetched, those miles show "No forecast". If none of it can, the app shows an error.
+- The recommendation is explained by comparing it with the fastest route.
+
 **Heatmap**
 
 - The heatmap and checkpoints use the same risk rules, load rules and hourly rain and snow totals. At any whole hour, the same place gets the same level in both. The heatmap blends only between hours.
@@ -87,6 +95,10 @@ These are the rules the app follows where the brief leaves room.
 - A route is left out if it shares over 85% of its road with another, takes over 1.6 times as long as the fastest, or doubles back over 2 miles more than the fastest does.
 - If no truck route exists, the app says so and does not offer a car route.
 - Truck weight is the load plus 33,000 lb for an empty tractor and trailer. The router assumes its default truck height and length.
+
+**Place search**
+
+- Search covers the United States only.
 
 **Units and time**
 

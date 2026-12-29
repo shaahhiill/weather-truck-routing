@@ -15,7 +15,7 @@
 ## Layout
 
 - **Desktop:** a panel on the left with the form, recommendation, route cards and checkpoints. The map fills the rest, with the forecast slider over the bottom.
-- **Phone:** the same parts, stacked.
+- **Phone:** the same parts, stacked in the order a driver needs them: the trip and recommendation, the map, then the route cards and checkpoints.
 
 ## Map
 
@@ -35,6 +35,7 @@
 
 - Everything works with a keyboard and has a visible focus style.
 - Every control has a label.
+- If the browser cannot show the map, a message says so and everything else still works.
 
 ## States
 

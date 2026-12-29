@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ApiError, planTrip } from './api/client'
 import type { FieldErrors, Plan } from './api/types'
-import { Results, routeName, type Selection } from './components/Results'
+import { Recommendation } from './components/Recommendation'
+import { RouteDetails, routeName, type Selection } from './components/RouteDetails'
 import { TripForm } from './components/TripForm'
 import type { View } from './heatmap/field'
 import { ForecastBar } from './heatmap/ForecastBar'
 import { createTimeline } from './heatmap/timeline'
 import { formatDateTime, formatPounds } from './lib/format'
+import { SIDE_BY_SIDE } from './lib/layout'
 import { emptyDraft, readDraft, type TripDraft } from './lib/trip'
 import { Legend } from './map/Legend'
-import { RouteMap } from './map/RouteMap'
+
+// The map library is most of the download, so the form does not wait for it.
+const RouteMap = lazy(() => import('./map/RouteMap'))
 
 type Status = 'idle' | 'loading' | 'error' | 'done'
 
@@ -37,6 +41,9 @@ export function App() {
     const controller = new AbortController()
     request.current = controller
     setFieldErrors({})
+    // Clear the last trip, so its routes are not mistaken for the new one's.
+    setPlan(null)
+    setSelection(null)
     setStatus('loading')
     try {
       const newPlan = await planTrip(result.trip, controller.signal)
@@ -54,12 +61,21 @@ export function App() {
     }
   }
 
+  // On a phone the checkpoint list is below the map, so bring the map back into view.
+  const mapArea = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const isStacked = !window.matchMedia(SIDE_BY_SIDE).matches
+    if (isStacked && selection?.checkpoint != null) {
+      mapArea.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selection])
+
   const isLoading = status === 'loading'
   const selectedIndex = plan?.routes.findIndex((route) => route.id === selection?.routeId) ?? -1
   const selectedRoute = plan?.routes[selectedIndex]
   return (
-    <div className="app">
-      <main className="panel">
+    <main className="app">
+      <div className="panel panel-trip">
         <header className="panel-header">
           <h1>Truck route weather</h1>
         </header>
@@ -105,19 +121,19 @@ export function App() {
           )}
         </div>
 
-        {status === 'done' && plan && selection && (
-          <Results plan={plan} selection={selection} onSelect={setSelection} />
-        )}
-      </main>
+        {plan && <Recommendation plan={plan} />}
+      </div>
 
-      <div className="map-area">
-        <RouteMap
-          plan={plan}
-          selection={selection}
-          onSelect={setSelection}
-          timeline={timeline}
-          view={view}
-        />
+      <div className="map-area" ref={mapArea}>
+        <Suspense>
+          <RouteMap
+            plan={plan}
+            selection={selection}
+            onSelect={setSelection}
+            timeline={timeline}
+            view={view}
+          />
+        </Suspense>
         <Legend view={view} />
         {plan && selectedRoute && (
           <ForecastBar
@@ -132,7 +148,13 @@ export function App() {
           />
         )}
       </div>
-    </div>
+
+      {plan && selection && (
+        <div className="panel panel-details">
+          <RouteDetails plan={plan} selection={selection} onSelect={setSelection} />
+        </div>
+      )}
+    </main>
   )
 }
 

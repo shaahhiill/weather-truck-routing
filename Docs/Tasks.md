@@ -8,7 +8,7 @@ Each phase is one branch and one pull request into `develop`.
 - [x] **4. Weather and plan endpoint:** forecast at each ETA, caching, validation, errors
 - [x] **5. Form, results and map:** then a first deploy to Vercel
 - [x] **6. Heatmap and slider:** with a measured frame rate
-- [ ] **7. Finish:** phone layout, error states, accessibility, Render backup
+- [x] **7. Finish:** phone layout, error states, accessibility, final README
 - [ ] **8. Final check:** every line of the brief, tested on the live site
 
 If time runs short, the separate wind, rain and snow views are cut first.

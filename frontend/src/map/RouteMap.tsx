@@ -9,17 +9,16 @@ import {
   type MapMouseEvent,
 } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Plan } from '../api/types'
 import { CheckpointPopup } from '../components/CheckpointPopup'
-import { routeName, type Selection } from '../components/Results'
+import { routeName, type Selection } from '../components/RouteDetails'
 import type { View } from '../heatmap/field'
 import type { Timeline } from '../heatmap/timeline'
 import { truckPosition } from '../heatmap/truck'
 import { HeatmapLayer } from './HeatmapLayer'
-import { labelPosition } from './labels'
+import { placeLabels } from './labels'
 import {
   BASE_STYLE,
   CHECKPOINT_LAYERS,
@@ -53,10 +52,11 @@ interface Props {
   view: View
 }
 
-export function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
+export default function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [popupContent] = useState(() => document.createElement('div'))
+  const [isSupported] = useState(hasWebGl)
 
   const handleClick = useEffectEvent((event: MapMouseEvent) => {
     const hit = findFeature(event)
@@ -159,6 +159,7 @@ export function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
   // A name on each route, so colour is never the only way to tell them apart.
   useEffect(() => {
     if (!map || !plan) return
+    const placements = placeLabels(plan.routes)
     const markers = plan.routes.map((route, index) => {
       const label = document.createElement('button')
       label.type = 'button'
@@ -168,8 +169,12 @@ export function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
         event.stopPropagation()
         selectRoute(route.id)
       })
-      return new Marker({ element: label, anchor: 'bottom', offset: [0, -10] })
-        .setLngLat(labelPosition(route, plan.routes))
+      const { position, isBelow } = placements[index] ?? { position: [0, 0], isBelow: false }
+      const side = isBelow
+        ? { anchor: 'top' as const, offset: [0, 10] as [number, number] }
+        : { anchor: 'bottom' as const, offset: [0, -10] as [number, number] }
+      return new Marker({ element: label, ...side })
+        .setLngLat(position)
         .addTo(map)
     })
     return () => markers.forEach((marker) => marker.remove())
@@ -194,6 +199,13 @@ export function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
     }
   }, [map, checkpoint, popupContent])
 
+  if (!isSupported) {
+    return (
+      <p className="map-message">
+        This browser cannot show the map. The routes, checkpoints and recommendation still work.
+      </p>
+    )
+  }
   return (
     <>
       <div ref={container} className="map" role="region" aria-label="Route map" />
@@ -204,6 +216,11 @@ export function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
         )}
     </>
   )
+}
+
+/** The map cannot start without WebGL, which some browsers and remote desktops lack. */
+function hasWebGl(): boolean {
+  return document.createElement('canvas').getContext('webgl2') !== null
 }
 
 /** The checkpoint nearest a pointer, or else the route under it. */

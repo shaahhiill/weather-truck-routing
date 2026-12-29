@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLAN } from '../test/plan'
 import { formatDepth, formatDuration, formatMiles, formatRoads, formatWind } from './format'
 import { describeCause, riskStretches } from './risk'
-import { labelPosition } from '../map/labels'
+import { placeLabels } from '../map/labels'
 import { emptyDraft, exampleDraft, readDraft } from './trip'
 
 describe('format', () => {
@@ -103,13 +103,22 @@ describe('map labels', () => {
     const straight = { ...base!, line: line(() => 41) }
     const bend = { ...base!, line: line((lon) => 41 + Math.max(0, 0.2 - Math.abs(lon + 90.4))) }
 
-    const [lon, lat] = labelPosition(bend, [straight, bend])
+    const [lon, lat] = placeLabels([bend, straight])[0]!.position
     expect(lon).toBeCloseTo(-90.4, 1)
     expect(lat).toBeGreaterThan(41.15)
   })
 
   it('still has a place when there is only one route', () => {
-    expect(labelPosition(base!, [base!])[1]).toBe(41)
+    expect(placeLabels([base!])[0]!.position[1]).toBe(41)
+  })
+
+  it('keeps names apart when routes run side by side', () => {
+    const upper = { ...base!, line: line(() => 41.1) }
+    const lower = { ...base!, line: line(() => 41) }
+
+    const [first, second] = placeLabels([upper, lower])
+    expect(Math.abs(first!.position[0] - second!.position[0])).toBeGreaterThan(0.25)
+    expect([first!.isBelow, second!.isBelow]).toEqual([false, true])
   })
 
   function line(latAt: (lon: number) => number): [number, number, number][] {

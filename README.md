@@ -172,7 +172,3 @@ These are the rules the app follows where the brief leaves room.
 - Place search: [Photon](https://photon.komoot.io/) by komoot
 - Map data and tiles: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - Font: [Overpass](https://overpassfont.org/)
-
-## Use of AI tools
-
-I built this with AI coding tools. They wrote much of the code, tests and documentation from my requirements. I set the rules and priorities, made the decisions listed above, and reviewed and merged the work one phase at a time.

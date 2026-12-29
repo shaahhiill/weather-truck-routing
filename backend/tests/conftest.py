@@ -23,8 +23,9 @@ def fixture(name):
 
 
 class FakeResponse:
-    def __init__(self, status_code, body):
+    def __init__(self, status_code, body, headers=None):
         self.status_code = status_code
+        self.headers = headers or {}
         self._body = body
 
     def json(self):
@@ -89,7 +90,15 @@ def made_up_weather(wind=0.0, rain=0.0, snow=0.0):
 
 
 @pytest.fixture
-def services(monkeypatch):
+def waits(monkeypatch):
+    """Records how long the code would have waited, without waiting."""
+    seconds = []
+    monkeypatch.setattr(weather.time, "sleep", seconds.append)
+    return seconds
+
+
+@pytest.fixture
+def services(monkeypatch, waits):
     """The replaced services. Set one to a function from the request to a response."""
     cache.clear()
     handlers = {}

@@ -22,7 +22,3 @@ def test_assessment(case):
         causes=tuple(case["causes"]),
         raised_by_load=case["raised_by_load"],
     )
-
-
-def test_level_labels_are_readable():
-    assert [level.label for level in Level] == ["Low", "Moderate", "High", "Severe", "No Travel"]

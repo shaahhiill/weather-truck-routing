@@ -6,11 +6,11 @@
  * them out for every pixel of every frame. Missing values are NaN.
  */
 
-export const LOW = 0
-export const MODERATE = 1
-export const HIGH = 2
-export const SEVERE = 3
-export const NO_TRAVEL = 4
+const LOW = 0
+const MODERATE = 1
+const HIGH = 2
+const SEVERE = 3
+const NO_TRAVEL = 4
 export const NO_FORECAST = -1
 
 /** Where Moderate begins for each condition. */

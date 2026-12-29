@@ -17,10 +17,6 @@ class Level(IntEnum):
     SEVERE = 3
     NO_TRAVEL = 4
 
-    @property
-    def label(self) -> str:
-        return self.name.replace("_", " ").title()
-
 
 @dataclass(frozen=True)
 class Assessment:

@@ -127,7 +127,7 @@ These are the rules the app follows where the brief leaves room.
 
 - Each checkpoint uses the forecast for the time the truck gets there. Wind is blended between hours. Rain and snow use the total for the hour being driven.
 - A checkpoint uses the forecast for a point within about 2 miles, so that nearby checkpoints can share one.
-- The free weather service allows about 600 places a minute. A trip uses at most 500. If a trip needs more, the next larger interval is used and the app says so.
+- The free weather service allows about 600 places a minute. A trip uses at most 500. If a trip needs more, the next larger interval is used and the app says so. If the limit is already used up, the app waits up to a minute and fetches the rest.
 - If part of the forecast cannot be fetched, those miles show "No forecast". If none of it can, the app shows an error.
 - The recommendation is explained by comparing it with the fastest route.
 

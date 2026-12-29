@@ -15,6 +15,8 @@ import { Legend } from './map/Legend'
 // The map library is most of the download, so the form does not wait for it.
 const RouteMap = lazy(() => import('./map/RouteMap'))
 
+const SLOW_AFTER_MS = 16_000
+
 type Status = 'idle' | 'loading' | 'error' | 'done'
 
 export function App() {
@@ -159,9 +161,19 @@ export function App() {
 }
 
 function LoadingNote() {
+  const [isSlow, setIsSlow] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsSlow(true), SLOW_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   return (
     <div className="loading-note">
-      <p>Finding routes and checking the weather along each one. Long trips can take 15 seconds.</p>
+      <p>
+        {isSlow
+          ? 'Still working. The free weather service limits requests each minute, so this can take about a minute.'
+          : 'Finding routes and checking the weather along each one. Long trips can take 15 seconds.'}
+      </p>
       <div className="skeleton" aria-hidden="true">
         <span />
         <span />

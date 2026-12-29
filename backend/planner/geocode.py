@@ -29,7 +29,8 @@ def search_places(query: str) -> list[dict]:
             raise SearchUnavailable(f"Photon returned {response.status_code}")
         features = response.json()["features"]
     except requests.RequestException as error:
-        raise SearchUnavailable(str(error)) from error
+        # The full error holds the address, and with it the text searched for.
+        raise SearchUnavailable(type(error).__name__) from error
 
     places: dict[str, dict] = {}
     seen: set[tuple[str, str]] = set()

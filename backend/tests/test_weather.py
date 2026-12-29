@@ -17,7 +17,7 @@ from planner.weather import (
     floor_hour,
     forecast_end,
 )
-from tests.conftest import always, fixture, made_up_weather, raises
+from tests.conftest import FakeResponse, always, fixture, made_up_weather, raises
 
 NOON = datetime(2027, 1, 4, 12, tzinfo=UTC)
 
@@ -154,6 +154,52 @@ def test_total_failure_raises(services, handler, error):
 
     with pytest.raises(error):
         fetch_forecasts([(40.0, -100.0)], NOON, NOON + HOUR, DictCache())
+
+
+def refuse_first(times, retry_after):
+    """Refuse the first requests with "limit reached", then answer normally."""
+    calls = []
+
+    def handler(options):
+        calls.append(options)
+        if len(calls) <= times:
+            return FakeResponse(429, {}, {"Retry-After": retry_after} if retry_after else {})
+        return made_up_weather()(options)
+
+    return handler, calls
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "wait"), [("43", 44), ("600", 60), (None, 60), ("soon", 60)]
+)
+def test_a_full_limit_is_waited_out_once(services, waits, retry_after, wait):
+    services["open_meteo"], calls = refuse_first(1, retry_after)
+
+    result = fetch_forecasts([(40.0, -100.0)], NOON, NOON + HOUR, DictCache())
+
+    assert list(result) == [(40.0, -100.0)]
+    assert waits == [wait]
+    assert len(calls) == 2
+
+
+def test_only_refused_batches_are_asked_for_again(services, waits, monkeypatch):
+    monkeypatch.setattr(weather, "PLACES_PER_REQUEST", 1)
+    monkeypatch.setattr(weather, "PARALLEL_REQUESTS", 1)
+    services["open_meteo"], calls = refuse_first(1, "5")
+    places = [(40.0, -100.0), (41.0, -100.0), (42.0, -100.0)]
+
+    result = fetch_forecasts(places, NOON, NOON + HOUR, DictCache())
+
+    assert set(result) == set(places)
+    assert [call["params"]["latitude"] for call in calls] == ["40.0", "41.0", "42.0", "40.0"]
+
+
+def test_a_limit_that_stays_full_is_reported(services, waits):
+    services["open_meteo"] = always(429, {})
+
+    with pytest.raises(WeatherBusy):
+        fetch_forecasts([(40.0, -100.0)], NOON, NOON + HOUR, DictCache())
+    assert len(waits) == 1
 
 
 def test_one_failed_batch_does_not_lose_the_others(services, monkeypatch):

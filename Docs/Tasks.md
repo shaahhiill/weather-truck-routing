@@ -9,6 +9,4 @@ Each phase is one branch and one pull request into `develop`.
 - [x] **5. Form, results and map:** then a first deploy to Vercel
 - [x] **6. Heatmap and slider:** with a measured frame rate
 - [x] **7. Finish:** phone layout, error states, accessibility, final README
-- [ ] **8. Final check:** every line of the brief, tested on the live site
-
-If time runs short, the separate wind, rain and snow views are cut first.
+- [x] **8. Final check:** every line of the brief, tested on the live site

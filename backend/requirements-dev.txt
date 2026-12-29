@@ -1,4 +1,4 @@
 -r requirements.txt
-pytest>=8,<9
+pytest>=9,<10
 pytest-django>=4.11,<5
 ruff>=0.12

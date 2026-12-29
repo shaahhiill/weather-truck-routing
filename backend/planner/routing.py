@@ -404,7 +404,8 @@ def _request_json(method: str, url: str, **options) -> tuple[int, dict]:
         response = requests.request(method, url, timeout=TIMEOUT_SECONDS, **options)
         return response.status_code, response.json()
     except requests.RequestException as error:  # Includes timeouts and bodies that aren't JSON.
-        raise RoutingUnavailable(str(error)) from error
+        # The full error holds the address, and with it the places in the trip.
+        raise RoutingUnavailable(type(error).__name__) from error
 
 
 def build_route(points: list[Point], stretches: list[Stretch]) -> Route:

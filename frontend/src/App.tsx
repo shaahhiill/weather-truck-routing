@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, planTrip } from './api/client'
 import type { FieldErrors, Plan } from './api/types'
-import { Results, type Selection } from './components/Results'
+import { Results, routeName, type Selection } from './components/Results'
 import { TripForm } from './components/TripForm'
+import type { View } from './heatmap/field'
+import { ForecastBar } from './heatmap/ForecastBar'
+import { createTimeline } from './heatmap/timeline'
 import { formatDateTime, formatPounds } from './lib/format'
 import { emptyDraft, readDraft, type TripDraft } from './lib/trip'
 import { Legend } from './map/Legend'
@@ -18,6 +21,8 @@ export function App() {
   const [plan, setPlan] = useState<Plan | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [isEditing, setIsEditing] = useState(true)
+  const [timeline] = useState(createTimeline)
+  const [view, setView] = useState<View>('risk')
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
 
@@ -35,6 +40,7 @@ export function App() {
     setStatus('loading')
     try {
       const newPlan = await planTrip(result.trip, controller.signal)
+      timeline.set(0)
       setPlan(newPlan)
       setSelection({ routeId: newPlan.recommendation.route_id, checkpoint: null })
       setIsEditing(false)
@@ -49,6 +55,8 @@ export function App() {
   }
 
   const isLoading = status === 'loading'
+  const selectedIndex = plan?.routes.findIndex((route) => route.id === selection?.routeId) ?? -1
+  const selectedRoute = plan?.routes[selectedIndex]
   return (
     <div className="app">
       <main className="panel">
@@ -103,8 +111,26 @@ export function App() {
       </main>
 
       <div className="map-area">
-        <RouteMap plan={plan} selection={selection} onSelect={setSelection} />
-        <Legend />
+        <RouteMap
+          plan={plan}
+          selection={selection}
+          onSelect={setSelection}
+          timeline={timeline}
+          view={view}
+        />
+        <Legend view={view} />
+        {plan && selectedRoute && (
+          <ForecastBar
+            // A new trip starts with the slider stopped.
+            key={plan.departure}
+            plan={plan}
+            route={selectedRoute}
+            routeName={routeName(selectedIndex)}
+            timeline={timeline}
+            view={view}
+            onViewChange={setView}
+          />
+        )}
       </div>
     </div>
   )

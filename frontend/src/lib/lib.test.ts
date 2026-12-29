@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLAN } from '../test/plan'
 import { formatDepth, formatDuration, formatMiles, formatRoads, formatWind } from './format'

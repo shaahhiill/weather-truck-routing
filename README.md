@@ -1,0 +1,85 @@
+# Weather-aware truck routing
+
+Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
+The backend is Django and the frontend is React.
+
+> In progress. This version has the project setup and a health check.
+
+## Run it
+
+You need Python 3.12+ and Node 22.12+. Use two terminals. These commands are for Windows PowerShell.
+
+```powershell
+# Terminal 1: API on http://127.0.0.1:8000
+cd backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+$env:DEBUG = "1"
+.venv\Scripts\python manage.py runserver
+```
+
+```powershell
+# Terminal 2: app on http://localhost:5173
+cd frontend
+npm install
+npm run dev
+```
+
+On macOS or Linux, use `.venv/bin/python` and `export DEBUG=1`.
+
+## Test it
+
+```powershell
+# In backend
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m ruff check .
+
+# In frontend
+npm test
+npm run lint
+npm run build
+```
+
+## Documents
+
+The [Docs](Docs) folder holds the requirements, architecture, design, rules, tasks and project notes.
+
+## Settings
+
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | Required unless `DEBUG` is on |
+| `DEBUG` | `1` for local development. Off by default |
+| `ALLOWED_HOSTS` | Comma-separated host names, needed in production |
+
+## Decisions
+
+These are the rules the app follows where the brief leaves room.
+
+**Risk levels**
+
+- When a value sits in two bands, the higher risk applies: rain of 0.25 in/hr is High. Rain and snow become No Travel only above 1.00 and 3.0 in/hr.
+- Wind bands are continuous: 34.6 mph is Moderate and 35.0 mph is High.
+- A checkpoint's level is its worst single condition.
+- Wind means sustained wind. Gusts are shown but do not set the level.
+- Load limits are strict: exactly 30,000 lb does not trigger the "over 30,000 lb" rule.
+
+**Ranking routes**
+
+- Each checkpoint covers the road up to halfway to its neighbours.
+- Average risk is weighted by miles, from Low = 0 to No Travel = 4.
+- A route with any No Travel miles ranks below every route without them. If all routes have some, the app says not to depart and shows the least bad one.
+- A missing forecast is shown as "No forecast", never as Low. A route with unknown miles ranks below fully forecast routes, but above No Travel routes. Its card shows the unknown miles, and the recommendation says when they changed the ranking.
+
+**Heatmap**
+
+- The heatmap and checkpoints use the same risk rules, load rules and hourly rain and snow totals. At any whole hour, the same place gets the same level in both. The heatmap blends only between hours.
+- The slider covers 0 to 48 hours from departure. A trip is allowed if the forecast covers the drive but not all 48 hours. The later hours show "No forecast".
+
+**Routing**
+
+- Valhalla provides truck routes. If it is down, or the trip is over 1,500 km in a straight line, the app uses OSRM. OSRM gives car routes and times, and a notice beside the results says so.
+
+**Units and time**
+
+- The app uses mph, inches per hour, miles and pounds. Times are calculated in UTC and shown in the user's local time with the zone named.

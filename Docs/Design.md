@@ -1,6 +1,10 @@
 # Design
 
-The visual direction is chosen in phase 5. This page records what the design must do.
+## Direction
+
+- **Type:** Overpass, an open-source font based on the lettering of US highway signs.
+- **Colour:** the risk levels are the only strong colours, and they darken as risk rises. Interstate blue marks actions and the current selection. The map tiles are muted.
+- **Signature:** the risk strip on each route card shows the road from start to finish, coloured by risk.
 
 ## Principles
 

@@ -17,6 +17,11 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 - Photon returns 403 to clients that do not name themselves, so the app sends its own `User-Agent`.
 - Photon's location bias gave poor results ("springfield" found creeks). Limiting the search to the United States worked better.
 
+## Frontend
+
+- MapLibre 6 needs `setWorkerUrl` with Vite's `?worker&url` import, or the map stays blank in the production build.
+- Rain and snow are shown exactly. Rounding 0.098 to 0.10 made a correct Low look wrong.
+
 ## Tool versions
 
 - TypeScript stays on 6.0, because `typescript-eslint` 8 does not support 6.1 or later.

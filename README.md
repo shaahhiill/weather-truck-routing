@@ -3,7 +3,7 @@
 Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
 The backend is Django and the frontend is React.
 
-> In progress. The API can plan a full trip. The page does not use it yet.
+> In progress. You can plan a trip and compare routes. The heatmap and forecast slider are still to come.
 
 ## Run it
 
@@ -39,6 +39,32 @@ npm test
 npm run lint
 npm run build
 ```
+
+## Deploy it to Vercel
+
+The app is two Vercel projects from this one repository. Vercel deploys the `main` branch. Create the backend first, because the frontend needs its address.
+
+**1. Backend**
+
+1. Choose **Add New > Project** and import this repository.
+2. Set the project name to `truck-route-weather-api` and the root directory to `backend`. Keep the detected Django preset.
+3. Add these environment variables, then deploy:
+
+   | Name | Value |
+   |---|---|
+   | `SECRET_KEY` | A long random string. Make one with `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
+   | `ALLOWED_HOSTS` | `.vercel.app` |
+
+   Leave `DEBUG` out, so it stays off.
+4. Open `https://<backend address>/api/health`. It should show `{"status":"ok"}`.
+
+**2. Frontend**
+
+1. Compare the backend address Vercel gave you with [frontend/vercel.json](frontend/vercel.json). If they differ, change the file and push, or the app will call the wrong server.
+2. Import the repository again. Set the project name to `truck-route-weather-app` and the root directory to `frontend`. Keep the detected Vite preset. It needs no environment variables.
+3. Deploy, open the site and plan a trip.
+
+The browser only talks to the frontend address. Vercel passes `/api` requests on to the backend, so there is no CORS setup.
 
 ## Documents
 

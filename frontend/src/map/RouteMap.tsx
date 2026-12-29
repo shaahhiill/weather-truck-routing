@@ -1,0 +1,167 @@
+import {
+  GeoJSONSource,
+  LngLatBounds,
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type MapMouseEvent,
+} from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { Plan } from '../api/types'
+import { CheckpointPopup } from '../components/CheckpointPopup'
+import { routeName, type Selection } from '../components/Results'
+import { labelPosition } from './labels'
+import {
+  BASE_STYLE,
+  CHECKPOINT_LAYERS,
+  checkpointFeatures,
+  CHECKPOINTS,
+  layerFilters,
+  ROUTE_HIT,
+  routeFeatures,
+  ROUTES,
+  TRIP_LAYERS,
+} from './layers'
+
+// Without this, the map stays blank in the production build.
+setWorkerUrl(workerUrl)
+
+const UNITED_STATES = new LngLatBounds([-125, 24.5], [-66.5, 49.5])
+const CLICK_REACH_PX = 8
+
+interface Props {
+  plan: Plan | null
+  selection: Selection | null
+  onSelect: (selection: Selection) => void
+}
+
+export function RouteMap({ plan, selection, onSelect }: Props) {
+  const container = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<MapLibreMap | null>(null)
+  const [popupContent] = useState(() => document.createElement('div'))
+
+  const handleClick = useEffectEvent((event: MapMouseEvent) => {
+    const hit = findFeature(event)
+    if (!hit) return
+    const { routeId, index } = hit as { routeId: string; index?: number }
+    onSelect({ routeId, checkpoint: index ?? null })
+  })
+  const closePopup = useEffectEvent(() => {
+    if (selection) onSelect({ ...selection, checkpoint: null })
+  })
+  const selectRoute = useEffectEvent((routeId: string) => onSelect({ routeId, checkpoint: null }))
+
+  // Create the map once, and remove it with the component.
+  useEffect(() => {
+    if (!container.current) return
+    const created = new MapLibreMap({
+      container: container.current,
+      style: BASE_STYLE,
+      bounds: UNITED_STATES,
+      attributionControl: { compact: false },
+      dragRotate: false,
+      pitchWithRotate: false,
+    })
+    created.touchZoomRotate.disableRotation()
+    created.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+    created.on('style.load', () => {
+      const empty = { type: 'FeatureCollection' as const, features: [] }
+      created.addSource(ROUTES, { type: 'geojson', data: empty })
+      created.addSource(CHECKPOINTS, { type: 'geojson', data: empty })
+      for (const layer of TRIP_LAYERS) created.addLayer(layer)
+      setMap(created)
+    })
+    created.on('click', (event) => handleClick(event))
+    created.on('mousemove', (event) => {
+      created.getCanvas().style.cursor = findFeature(event) ? 'pointer' : ''
+    })
+    return () => {
+      setMap(null)
+      created.remove()
+    }
+  }, [])
+
+  // Draw a new plan and move the map to fit it.
+  useEffect(() => {
+    if (!map || !plan) return
+    map.getSource<GeoJSONSource>(ROUTES)?.setData(routeFeatures(plan))
+    map.getSource<GeoJSONSource>(CHECKPOINTS)?.setData(checkpointFeatures(plan))
+
+    const bounds = new LngLatBounds()
+    for (const route of plan.routes) for (const [lon, lat] of route.line) bounds.extend([lon, lat])
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    map.fitBounds(bounds, { padding: 56, duration: reducedMotion ? 0 : 600 })
+  }, [map, plan])
+
+  const routeId = selection?.routeId
+  useEffect(() => {
+    if (!map || !routeId) return
+    for (const [layer, filter] of Object.entries(layerFilters(routeId))) map.setFilter(layer, filter)
+  }, [map, routeId])
+
+  // A name on each route, so colour is never the only way to tell them apart.
+  useEffect(() => {
+    if (!map || !plan) return
+    const markers = plan.routes.map((route, index) => {
+      const label = document.createElement('button')
+      label.type = 'button'
+      label.className = route.id === routeId ? 'route-label is-selected' : 'route-label'
+      label.textContent = routeName(index)
+      label.addEventListener('click', (event) => {
+        event.stopPropagation()
+        selectRoute(route.id)
+      })
+      return new Marker({ element: label, anchor: 'bottom', offset: [0, -10] })
+        .setLngLat(labelPosition(route, plan.routes))
+        .addTo(map)
+    })
+    return () => markers.forEach((marker) => marker.remove())
+  }, [map, plan, routeId])
+
+  const routeIndex = plan?.routes.findIndex((route) => route.id === routeId) ?? -1
+  const checkpoint = plan?.routes[routeIndex]?.checkpoints[selection?.checkpoint ?? -1]
+  useEffect(() => {
+    if (!map || !checkpoint) return
+    const position: [number, number] = [checkpoint.lon, checkpoint.lat]
+    const popup = new Popup({ closeOnClick: false, focusAfterOpen: false, maxWidth: '260px', offset: 10 })
+      .setLngLat(position)
+      .setDOMContent(popupContent)
+      .addTo(map)
+    const handleClose = () => closePopup()
+    popup.on('close', handleClose)
+    if (!map.getBounds().contains(position)) map.panTo(position)
+    return () => {
+      // Closing it from here is not the driver's choice, so don't report it.
+      popup.off('close', handleClose)
+      popup.remove()
+    }
+  }, [map, checkpoint, popupContent])
+
+  return (
+    <>
+      <div ref={container} className="map" role="region" aria-label="Route map" />
+      {checkpoint &&
+        createPortal(
+          <CheckpointPopup checkpoint={checkpoint} routeName={routeName(routeIndex)} />,
+          popupContent,
+        )}
+    </>
+  )
+}
+
+/** The checkpoint nearest a pointer, or else the route under it. */
+function findFeature({ target: map, point }: MapMouseEvent) {
+  if (!map.getLayer(ROUTE_HIT)) return null
+  const near: [[number, number], [number, number]] = [
+    [point.x - CLICK_REACH_PX, point.y - CLICK_REACH_PX],
+    [point.x + CLICK_REACH_PX, point.y + CLICK_REACH_PX],
+  ]
+  const [checkpoint] = map.queryRenderedFeatures(near, { layers: [...CHECKPOINT_LAYERS].reverse() })
+  const [route] = map.queryRenderedFeatures(point, { layers: [ROUTE_HIT] })
+  return (checkpoint ?? route)?.properties ?? null
+}

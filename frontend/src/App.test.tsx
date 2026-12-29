@@ -1,23 +1,139 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from './App'
+import type { Plan } from './api/types'
+import { PLAN } from './test/plan'
+
+// The map needs WebGL, which the test browser does not have.
+vi.mock('./map/RouteMap', () => ({ RouteMap: () => null }))
+
+type Answer = { status?: number; body: unknown }
+let planAnswer: Answer
+
+const fetchMock = vi.fn((path: string) => {
+  const answer: Answer = path.startsWith('/api/geocode')
+    ? { body: { places: [place('Springfield, Illinois'), place('Springfield, Ohio')] } }
+    : planAnswer
+  return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 }))
+})
+
+function place(name: string) {
+  return { name, lat: 40, lon: -89 }
+}
+
+beforeEach(() => {
+  planAnswer = { body: PLAN }
+  Element.prototype.scrollIntoView = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+})
 
 afterEach(() => {
   cleanup()
+  fetchMock.mockClear()
   vi.unstubAllGlobals()
 })
 
-it('says the service is connected when the health check passes', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"status":"ok"}')))
+function planExampleTrip() {
   render(<App />)
-  expect(await screen.findByText('Route service connected.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Fill in an example' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Find routes' }))
+}
+
+function changedPlan(changes: Partial<Plan>): Answer {
+  return { body: { ...PLAN, ...changes } }
+}
+
+it('picks a place with the keyboard', async () => {
+  render(<App />)
+  const from = screen.getByRole('combobox', { name: 'From' })
+  fireEvent.focus(from)
+  fireEvent.change(from, { target: { value: 'spring' } })
+  await screen.findAllByRole('option')
+
+  fireEvent.keyDown(from, { key: 'ArrowDown' })
+  expect(screen.getByRole('option', { selected: true }).textContent).toBe('Springfield, Ohio')
+  fireEvent.keyDown(from, { key: 'Enter' })
+
+  expect(from).toHaveProperty('value', 'Springfield, Ohio')
+  expect(screen.queryByRole('option')).toBeNull()
 })
 
-it.each([
-  ['the server returns an error', () => Promise.resolve(new Response('', { status: 502 }))],
-  ['the network fails', () => Promise.reject(new TypeError('Failed to fetch'))],
-])('says the service is not responding when %s', async (_case, respond) => {
-  vi.stubGlobal('fetch', vi.fn(respond))
+it('does not send an incomplete trip', () => {
   render(<App />)
-  expect(await screen.findByText('The route service is not responding.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Find routes' }))
+
+  expect(screen.getByText('Choose a starting place from the list.')).toBeTruthy()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('shows the recommendation, its reason and every route', async () => {
+  planExampleTrip()
+  expect(screen.getByText(/Finding routes and checking/)).toBeTruthy()
+
+  const heading = await screen.findByRole('heading', { name: 'Take Route 1' })
+  expect(document.activeElement).toBe(heading)
+  expect(screen.getByText(PLAN.recommendation.reason)).toBeTruthy()
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+  expect(screen.getAllByText('Recommended')).toHaveLength(1)
+})
+
+it('switches the checkpoint list when another route is chosen', async () => {
+  planExampleTrip()
+  fireEvent.click(await screen.findByRole('button', { name: 'Route 2' }))
+
+  const section = screen.getByRole('region', { name: 'Checkpoints on Route 2' })
+  expect(within(section).getByText('Severe')).toBeTruthy()
+  expect(within(section).getByText('No forecast')).toBeTruthy()
+
+  const mile = within(section).getByRole('button', { name: '25' })
+  fireEvent.click(mile)
+  expect(mile.getAttribute('aria-pressed')).toBe('true')
+})
+
+it('shows unknown miles only on routes that have them', async () => {
+  planExampleTrip()
+  await screen.findByRole('heading', { name: 'Take Route 1' })
+  const [first, second] = screen.getAllByRole('article')
+
+  expect(within(first!).queryByText('No forecast')).toBeNull()
+  expect(within(second!).getByText('No forecast')).toBeTruthy()
+  expect(within(second!).getByText('7.5 mi')).toBeTruthy()
+})
+
+it('says not to travel when every route is unsafe', async () => {
+  planAnswer = changedPlan({
+    recommendation: { ...PLAN.recommendation, do_not_depart: true, reason: 'Do not depart.' },
+  })
+  planExampleTrip()
+
+  expect(await screen.findByRole('heading', { name: 'Do not travel on any route' })).toBeTruthy()
+  expect(screen.getByText('Least bad')).toBeTruthy()
+  expect(screen.queryByText('Recommended')).toBeNull()
+})
+
+it('puts notices and the forecast note next to the results', async () => {
+  planAnswer = changedPlan({
+    notices: ['These are car routes.'],
+    recommendation: { ...PLAN.recommendation, forecast_note: 'Missing forecasts changed it.' },
+  })
+  planExampleTrip()
+
+  expect(await screen.findByText('These are car routes.')).toBeTruthy()
+  expect(screen.getByText('Missing forecasts changed it.')).toBeTruthy()
+})
+
+it('shows an API message and marks the field it is about', async () => {
+  const message = 'The forecast only runs to January 13.'
+  planAnswer = { status: 400, body: { message, fields: { departure: message } } }
+  planExampleTrip()
+
+  expect((await screen.findByRole('alert')).textContent).toContain(message)
+  expect(screen.getByLabelText('Departure').getAttribute('aria-invalid')).toBe('true')
+})
+
+it('explains a network failure', async () => {
+  fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  planExampleTrip()
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Check your connection')
 })

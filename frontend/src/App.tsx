@@ -1,32 +1,124 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError, planTrip } from './api/client'
+import type { FieldErrors, Plan } from './api/types'
+import { Results, type Selection } from './components/Results'
+import { TripForm } from './components/TripForm'
+import { formatDateTime, formatPounds } from './lib/format'
+import { emptyDraft, readDraft, type TripDraft } from './lib/trip'
+import { Legend } from './map/Legend'
+import { RouteMap } from './map/RouteMap'
 
-type ApiStatus = 'checking' | 'connected' | 'unavailable'
+type Status = 'idle' | 'loading' | 'error' | 'done'
 
-const STATUS_TEXT: Record<ApiStatus, string> = {
-  checking: 'Checking the route service…',
-  connected: 'Route service connected.',
-  unavailable: 'The route service is not responding.',
+export function App() {
+  const [draft, setDraft] = useState<TripDraft>(emptyDraft)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [status, setStatus] = useState<Status>('idle')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [isEditing, setIsEditing] = useState(true)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  async function submit() {
+    const result = readDraft(draft)
+    if ('errors' in result) {
+      setFieldErrors(result.errors)
+      return
+    }
+
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setFieldErrors({})
+    setStatus('loading')
+    try {
+      const newPlan = await planTrip(result.trip, controller.signal)
+      setPlan(newPlan)
+      setSelection({ routeId: newPlan.recommendation.route_id, checkpoint: null })
+      setIsEditing(false)
+      setStatus('done')
+    } catch (error) {
+      if (controller.signal.aborted) return
+      const problem = error instanceof ApiError ? error : new ApiError('Something went wrong.')
+      setErrorMessage(problem.message)
+      setFieldErrors(problem.fields)
+      setStatus('error')
+    }
+  }
+
+  const isLoading = status === 'loading'
+  return (
+    <div className="app">
+      <main className="panel">
+        <header className="panel-header">
+          <h1>Truck route weather</h1>
+        </header>
+
+        {isEditing ? (
+          <TripForm
+            draft={draft}
+            errors={fieldErrors}
+            isLoading={isLoading}
+            onChange={setDraft}
+            onSubmit={() => void submit()}
+          />
+        ) : (
+          plan && (
+            <section className="trip-summary" aria-label="Your trip">
+              <p>
+                <strong>
+                  {draft.origin.text} to {draft.destination.text}
+                </strong>
+                <br />
+                Leaves {formatDateTime(plan.departure)} with {formatPounds(plan.load_lb)}
+              </p>
+              <button type="button" className="button" onClick={() => setIsEditing(true)}>
+                Edit trip
+              </button>
+            </section>
+          )
+        )}
+
+        <div aria-live="polite">
+          {isLoading && <LoadingNote />}
+          {status === 'error' && (
+            <div className="error-note" role="alert">
+              <h2>No routes yet</h2>
+              <p>{errorMessage}</p>
+            </div>
+          )}
+          {status === 'idle' && (
+            <p className="empty-note">
+              Enter a trip to compare up to three routes by the weather the truck will meet on each
+              one.
+            </p>
+          )}
+        </div>
+
+        {status === 'done' && plan && selection && (
+          <Results plan={plan} selection={selection} onSelect={setSelection} />
+        )}
+      </main>
+
+      <div className="map-area">
+        <RouteMap plan={plan} selection={selection} onSelect={setSelection} />
+        <Legend />
+      </div>
+    </div>
+  )
 }
 
-/** Setup-phase screen: proves the browser can reach Django through the proxy. */
-export function App() {
-  const [status, setStatus] = useState<ApiStatus>('checking')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/health', { signal: controller.signal })
-      .then((response) => setStatus(response.ok ? 'connected' : 'unavailable'))
-      .catch(() => {
-        // An aborted request means the component was removed, not that the API failed.
-        if (!controller.signal.aborted) setStatus('unavailable')
-      })
-    return () => controller.abort()
-  }, [])
-
+function LoadingNote() {
   return (
-    <main>
-      <h1>Weather-aware truck routing</h1>
-      <p role="status">{STATUS_TEXT[status]}</p>
-    </main>
+    <div className="loading-note">
+      <p>Finding routes and checking the weather along each one. Long trips can take 15 seconds.</p>
+      <div className="skeleton" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+    </div>
   )
 }

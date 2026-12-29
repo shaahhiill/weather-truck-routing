@@ -3,7 +3,7 @@
 Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
 The backend is Django and the frontend is React.
 
-> In progress. This version has the project setup and a health check.
+> In progress. This version has the project setup, the risk rules and the route ranking.
 
 ## Run it
 
@@ -63,12 +63,16 @@ These are the rules the app follows where the brief leaves room.
 - A checkpoint's level is its worst single condition.
 - Wind means sustained wind. Gusts are shown but do not set the level.
 - Load limits are strict: exactly 30,000 lb does not trigger the "over 30,000 lb" rule.
+- If any of wind, rain or snow is missing, the checkpoint is "No forecast". The exception is when a known value is already No Travel, because nothing missing could make it worse.
 
 **Ranking routes**
 
 - Each checkpoint covers the road up to halfway to its neighbours.
 - Average risk is weighted by miles, from Low = 0 to No Travel = 4.
 - A route with any No Travel miles ranks below every route without them. If all routes have some, the app says not to depart and shows the least bad one.
+- If every route has No Travel miles, the one with the fewest is the least bad.
+- Unknown miles count as Severe when routes are compared, so a long gap in the forecast never looks safe.
+- Values are compared as the driver sees them: miles to 0.1 and average risk to 0.01.
 - A missing forecast is shown as "No forecast", never as Low. A route with unknown miles ranks below fully forecast routes, but above No Travel routes. Its card shows the unknown miles, and the recommendation says when they changed the ranking.
 
 **Heatmap**

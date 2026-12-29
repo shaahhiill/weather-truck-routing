@@ -22,6 +22,13 @@ Facts and decisions worth keeping between work sessions. The rules the app follo
 - MapLibre 6 needs `setWorkerUrl` with Vite's `?worker&url` import, or the map stays blank in the production build.
 - Rain and snow are shown exactly. Rounding 0.098 to 0.10 made a correct Low look wrong.
 
+## Heatmap speed (measured on Intel UHD 630 graphics, 1440 by 900)
+
+- Playing: 58.9 frames a second on Los Angeles to San Francisco, 59.6 on Chicago to Denver, 60 on New York to Los Angeles.
+- Dragging the slider on New York to Los Angeles: 60 frames a second.
+- Drawing one frame takes about 1 ms. Setting up a trip takes about a quarter of a second.
+- MapLibre does not re-read a paused canvas. Calling `play()` then `pause()` uploads it once.
+
 ## Tool versions
 
 - TypeScript stays on 6.0, because `typescript-eslint` 8 does not support 6.1 or later.

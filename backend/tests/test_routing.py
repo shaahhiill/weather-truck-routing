@@ -275,7 +275,13 @@ def test_backup_finds_no_road(services):
 
 @pytest.mark.parametrize(
     ("name", "short"),
-    [("I 88 West", "I 88"), ("I 88; IL 110", "I 88"), ("I 80 Expr", "I 80"), ("", "")],
+    [
+        ("I 88 West", "I 88"),
+        ("I 88; IL 110", "I 88"),
+        ("I 80 Expr", "I 80"),
+        ("I 5 Truck", "I 5"),
+        ("", ""),
+    ],
 )
 def test_road_names_are_shortened(name, short):
     assert routing._road_name(name) == short

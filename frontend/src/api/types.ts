@@ -61,6 +61,17 @@ export interface Recommendation {
   forecast_note: string | null
 }
 
+/** Hourly forecast for every place near the routes: one list per place. */
+export interface Heatmap {
+  /** The whole hour at or before departure. */
+  start: string
+  hours: number
+  places: [lat: number, lon: number][]
+  wind_mph: (number | null)[][]
+  rain_in_hr: (number | null)[][]
+  snow_in_hr: (number | null)[][]
+}
+
 export interface Plan {
   departure: string
   load_lb: number
@@ -69,6 +80,7 @@ export interface Plan {
   notices: string[]
   recommendation: Recommendation
   routes: Route[]
+  heatmap: Heatmap
 }
 
 export type TripField = keyof TripRequest

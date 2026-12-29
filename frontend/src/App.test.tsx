@@ -100,6 +100,31 @@ it('shows unknown miles only on routes that have them', async () => {
   expect(within(second!).getByText('7.5 mi')).toBeTruthy()
 })
 
+it('moves through the forecast without calling the API', async () => {
+  planExampleTrip()
+  const slider = await screen.findByRole('slider', { name: 'Hours after departure' })
+  const bar = within(screen.getByRole('region', { name: 'Weather forecast on the map' }))
+  expect(bar.getByText('Route 1: truck at mile 0')).toBeTruthy()
+  fetchMock.mockClear()
+
+  fireEvent.change(slider, { target: { value: '0.5' } })
+  expect(bar.getByText('Route 1: truck at mile 30')).toBeTruthy()
+  fireEvent.change(slider, { target: { value: '12' } })
+  expect(bar.getByText('Route 1: arrived')).toBeTruthy()
+  expect(slider.getAttribute('aria-valuetext')).toContain('Route 1: arrived')
+
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('explains the levels in the units of the chosen view', async () => {
+  planExampleTrip()
+  fireEvent.click(await screen.findByRole('radio', { name: 'Wind' }))
+  expect(screen.getByText('35 to 45 mph')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Overall risk' }))
+  expect(screen.queryByText('35 to 45 mph')).toBeNull()
+})
+
 it('says not to travel when every route is unsafe', async () => {
   planAnswer = changedPlan({
     recommendation: { ...PLAN.recommendation, do_not_depart: true, reason: 'Do not depart.' },

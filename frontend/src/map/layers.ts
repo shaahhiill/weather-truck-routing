@@ -57,10 +57,13 @@ const growWithZoom = (small: number, large: number): ExpressionSpecification => 
 
 const roundLine = { 'line-cap': 'round', 'line-join': 'round' } as const
 
+/** The heatmap goes under this layer, so routes stay on top of the weather. */
+export const LOWEST_ROUTE_LAYER = 'route-other-edge'
+
 /** Drawn from the bottom up: other routes, then the selected route, then checkpoints. */
 export const TRIP_LAYERS: LayerSpecification[] = [
   {
-    id: 'route-other-edge',
+    id: LOWEST_ROUTE_LAYER,
     type: 'line',
     source: ROUTES,
     layout: roundLine,
@@ -122,7 +125,7 @@ export function layerFilters(selectedRouteId: string): Record<string, FilterSpec
   const selected = isSelected(selectedRouteId)
   const other = isOther(selectedRouteId)
   return {
-    'route-other-edge': other,
+    [LOWEST_ROUTE_LAYER]: other,
     'route-other': other,
     'route-selected-edge': selected,
     'route-selected': selected,

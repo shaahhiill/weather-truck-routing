@@ -434,4 +434,4 @@ def build_route(points: list[Point], stretches: list[Stretch]) -> Route:
 def _road_name(name: str) -> str:
     """Shorten "I 88 West" or "I 88; IL 110" to "I 88", so its miles add up in one place."""
     first = name.split(";")[0].strip()
-    return re.sub(r"\s+(North|South|East|West|Expr)$", "", first)
+    return re.sub(r"\s+(North|South|East|West|Expr|Truck)$", "", first)

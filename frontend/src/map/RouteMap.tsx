@@ -15,6 +15,10 @@ import { createPortal } from 'react-dom'
 import type { Plan } from '../api/types'
 import { CheckpointPopup } from '../components/CheckpointPopup'
 import { routeName, type Selection } from '../components/Results'
+import type { View } from '../heatmap/field'
+import type { Timeline } from '../heatmap/timeline'
+import { truckPosition } from '../heatmap/truck'
+import { HeatmapLayer } from './HeatmapLayer'
 import { labelPosition } from './labels'
 import {
   BASE_STYLE,
@@ -22,6 +26,7 @@ import {
   checkpointFeatures,
   CHECKPOINTS,
   layerFilters,
+  LOWEST_ROUTE_LAYER,
   ROUTE_HIT,
   routeFeatures,
   ROUTES,
@@ -33,14 +38,22 @@ setWorkerUrl(workerUrl)
 
 const UNITED_STATES = new LngLatBounds([-125, 24.5], [-66.5, 49.5])
 const CLICK_REACH_PX = 8
+/** Leaves room for the legend above and the forecast bar below. */
+const FIT_PADDING = { top: 96, right: 48, bottom: 168, left: 48 }
+
+const TRUCK_ICON = `<svg viewBox="0 0 24 24" role="img" aria-label="Truck">
+  <path d="M2 6h12v10H2zM15 9h4l3 4v3h-7z" /><circle cx="7" cy="17" r="2.2" /><circle cx="18" cy="17" r="2.2" />
+</svg>`
 
 interface Props {
   plan: Plan | null
   selection: Selection | null
   onSelect: (selection: Selection) => void
+  timeline: Timeline
+  view: View
 }
 
-export function RouteMap({ plan, selection, onSelect }: Props) {
+export function RouteMap({ plan, selection, onSelect, timeline, view }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [popupContent] = useState(() => document.createElement('div'))
@@ -95,7 +108,7 @@ export function RouteMap({ plan, selection, onSelect }: Props) {
     const bounds = new LngLatBounds()
     for (const route of plan.routes) for (const [lon, lat] of route.line) bounds.extend([lon, lat])
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    map.fitBounds(bounds, { padding: 56, duration: reducedMotion ? 0 : 600 })
+    map.fitBounds(bounds, { padding: FIT_PADDING, duration: reducedMotion ? 0 : 600 })
   }, [map, plan])
 
   const routeId = selection?.routeId
@@ -103,6 +116,45 @@ export function RouteMap({ plan, selection, onSelect }: Props) {
     if (!map || !routeId) return
     for (const [layer, filter] of Object.entries(layerFilters(routeId))) map.setFilter(layer, filter)
   }, [map, routeId])
+
+  // The heatmap follows the slider directly, without drawing the page again.
+  const heatmap = useRef<HeatmapLayer | null>(null)
+  useEffect(() => {
+    if (!map || !plan) return
+    const layer = new HeatmapLayer(map, plan, LOWEST_ROUTE_LAYER)
+    heatmap.current = layer
+    return () => {
+      heatmap.current = null
+      layer.remove()
+    }
+  }, [map, plan])
+  // Runs after the effect above, so a new plan is drawn as soon as its layer exists.
+  useEffect(() => {
+    const draw = () => heatmap.current?.draw(view, timeline.get())
+    draw()
+    return timeline.subscribe(draw)
+  }, [map, plan, view, timeline])
+
+  const selectedRoute = plan?.routes.find((route) => route.id === routeId)
+  const departure = plan?.departure
+  useEffect(() => {
+    if (!map || !selectedRoute || !departure) return
+    const element = document.createElement('div')
+    element.className = 'truck'
+    element.innerHTML = TRUCK_ICON
+    const marker = new Marker({ element })
+    const move = () => {
+      const { lon, lat } = truckPosition(selectedRoute, departure, timeline.get())
+      marker.setLngLat([lon, lat])
+    }
+    move()
+    marker.addTo(map)
+    const unsubscribe = timeline.subscribe(move)
+    return () => {
+      unsubscribe()
+      marker.remove()
+    }
+  }, [map, selectedRoute, departure, timeline])
 
   // A name on each route, so colour is never the only way to tell them apart.
   useEffect(() => {

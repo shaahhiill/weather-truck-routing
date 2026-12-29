@@ -3,7 +3,7 @@
 Helps a truck driver choose the safest route from the weather, the load weight and the travel time.
 The backend is Django and the frontend is React.
 
-> In progress. You can plan a trip and compare routes. The heatmap and forecast slider are still to come.
+> In progress. You can plan a trip, compare routes and play the weather forward on the map. Final polish and the backup hosting are still to come.
 
 ## Run it
 
@@ -113,7 +113,10 @@ These are the rules the app follows where the brief leaves room.
 
 **Heatmap**
 
-- The heatmap and checkpoints use the same risk rules, load rules and hourly rain and snow totals. At any whole hour, the same place gets the same level in both. The heatmap blends only between hours.
+- The heatmap and checkpoints use the same risk rules, load rules and hourly rain and snow totals. At any whole hour, the same place gets the same level in both. The heatmap blends only between hours, and between forecast points.
+- The wind, rain and snow views use the same bands but not the load rules, because they show one condition at a time. The overall view includes the load rules.
+- Within Low, a stronger tint means closer to Moderate.
+- The heatmap reaches 45 miles from a route, fading out over the last 20.
 - The slider covers 0 to 48 hours from departure. A trip is allowed if the forecast covers the drive but not all 48 hours. The later hours show "No forecast".
 
 **Routing**

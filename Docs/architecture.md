@@ -43,7 +43,7 @@ All in `backend/planner/`. The logic modules do not import Django, so they can b
 - **No database.** Plans come from live data and nothing is saved. The cache only saves time, and the app works without it.
 - **Extra routes are joined from two halves.** Valhalla limits a request to 1,500 km. Chicago to Denver is about 1,474 km in a straight line, so adding a point to one side goes over. Requesting each half separately avoids this.
 - **Heatmap work happens in the browser.** Moving the slider makes no network requests. Which forecast points affect each pixel is worked out once per trip, and each frame only blends numbers.
-- **One set of risk rules.** The browser needs the rules to colour the heatmap. The same test cases will check the Python and TypeScript versions so they cannot drift apart.
+- **One set of risk rules.** The browser needs the rules to colour the heatmap. The cases in `backend/tests/fixtures/risk_cases.json` test the Python version now, and will test the TypeScript version too, so the two cannot drift apart.
 
 ## Limits to respect
 

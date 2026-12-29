@@ -3,7 +3,7 @@
 Each phase is one branch and one pull request into `develop`.
 
 - [x] **1. Setup:** Django and React projects, linting, health endpoint, dev proxy
-- [ ] **2. Risk and recommendation:** rules and ranking with full tests
+- [x] **2. Risk and recommendation:** rules and ranking with full tests
 - [ ] **3. Routing:** API clients, ETAs, three distinct routes
 - [ ] **4. Weather and plan endpoint:** forecast at each ETA, caching, validation, errors
 - [ ] **5. Form, results and map:** then a first deploy to Vercel

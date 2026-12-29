@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+staticfiles/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Browser test output
+.playwright-mcp/
+
+# Local settings and hosting state
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
